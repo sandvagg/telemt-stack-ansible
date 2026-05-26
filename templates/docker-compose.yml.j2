@@ -110,9 +110,7 @@ services:
 # Bot
 {% if deploy_bot | default(false) | bool %}
   telemt-bot:
-    build:
-        context: "{{ bot_base_dir }}"
-        dockerfile: Dockerfile
+    image: {{bot_image | default('ghcr.io/sandvagg/telemt-bot:latest') }}
     container_name: telemt-bot
     restart: unless-stopped
     depends_on:
@@ -120,16 +118,23 @@ services:
     networks:
       - telemt-net
 
-    env_file:
-      - "{{ bot_base_dir }}/.env"
+    # env_file:
+    #   - "{{ bot_base_dir }}/.env"
 
     environment:
+      - BOT_TOKEN={{ bot_token }}
+      - BOT_ADMIN_IDS={{ bot_admin_ids | join(',') }}
+      - TELEMT_API_BASE={{ telemt_api_base | default('http://telemt:9091/v1') }}
+      - TELEMT_AUTH_HEADER={{ telemt_api_auth_header }}
+      - LOG_LEVEL={{ bot_log_level | default('INFO') }}
+      - BOT_PAGE_SIZE={{ bot_page_size | default('8') }}
+      - DC_CACHE_TTL={{ dc_cache_ttl | default('60') }}
+      - EVENTS_PAGE_SIZE={{ events_page_size | default('10') }}
       - PYTHONUNBUFFERED=1
       - HTTPS_PROXY={{ bot_https_proxy | default('') }}
       - HTTP_PROXY={{ bot_http_proxy | default('') }}
 
     volumes:
-      - "{{ bot_base_dir }}/telemt-bot.py:/app/telemt-bot.py:ro"
       - "{{ bot_base_dir }}/logs:/app/logs:rw"
 
     security_opt:

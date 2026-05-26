@@ -401,49 +401,6 @@
       when: deploy_panel | default(true) | bool
       tags: [config]
 
-    - name: Deploy bot .env
-      ansible.builtin.template:
-        src: "../templates/bot-env.j2"
-        dest: "{{ bot_base_dir }}/.env"
-        mode: '0600'
-      notify: restart containers
-      no_log: yes
-      when: deploy_bot | default(false) | bool
-      tags: [config]
-
-    # === DEPLOY BOT FILES ===
-    - name: Deploy Bot files
-      block:
-        - name: Deploy Bot Dockerfile
-          ansible.builtin.copy:
-            src: "../bot/Dockerfile"
-            dest: "{{ bot_base_dir }}/Dockerfile"
-            mode: '0644'
-          notify: restart containers
-
-        - name: Deploy Bot requirements.txt
-          ansible.builtin.copy:
-            src: "../bot/requirements.txt"
-            dest: "{{ bot_base_dir }}/requirements.txt"
-            mode: '0644'
-          notify: restart containers
-
-        - name: Deploy Bot application code
-          ansible.builtin.copy:
-            src: "../bot/telemt-bot.py"
-            dest: "{{ bot_base_dir }}/telemt-bot.py"
-            mode: '0644'
-          notify: restart containers
-
-        - name: Ensure bot logs directory exists
-          ansible.builtin.file:
-            path: "{{ bot_base_dir }}/logs"
-            state: directory
-            mode: '0755'
-      when: deploy_bot | default(false) | bool
-      no_log: yes
-      tags: [config]
-
     # === FIREWALL: UFW ===
     - name: Check if UFW is active
       ansible.builtin.command: ufw status

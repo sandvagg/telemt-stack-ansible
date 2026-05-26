@@ -41,8 +41,8 @@ panel_listen_address: "0.0.0.0" # Panel backend listen: all interfaces (ensure f
 panel_listen_port: 1234
 panel_auto_update: false
 
-bot_https_proxy:
-bot_http_proxy:
+bot_https_proxy: ""
+bot_http_proxy: ""
 
 # Docker
 docker_network_name: "telemt-net" # Isolated Docker network for stack components (prevents cross-container access from other projects)
@@ -57,6 +57,7 @@ bot_base_dir: "{{ telemt_base_dir }}/bot"
 # Images
 telemt_image: "whn0thacked/telemt-docker:3.3.28"
 panel_image: "ghcr.io/amirotin/telemt_panel:0.5.2"
+bot_image: "ghcr.io/sandvagg/telemt-bot:latest"
 
 # Resources
 telemt_cpu_limit: "0.50"
