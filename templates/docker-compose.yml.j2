@@ -15,29 +15,32 @@ services:
     restart: unless-stopped
     user: "{{ telemt_uid }}:{{ telemt_gid }}"   # Dynamic uid
     networks:
-      - telemt-net
-
-    volumes:
-      - "{{ telemt_config_dir }}:/etc/telemt"
+    - telemt-net
+    ports:
+    - "0.0.0.0:{{ telemt_public_port}}:443/tcp"   # Public TLS endpoint for Telegram clients (tg:// connections)
+    #- "127.0.0.1:9090:9090"                       # For metrics (prometheus, grafana, )
+    - "127.0.0.1:{{ telemt_api_port }}:9091/tcp"  # Host access: localhost only. Container access: handled by 172.16.0.0/12 whitelist
+    working_dir: /run/telemt
     command: ["/etc/telemt/telemt.toml"]        # Entry point: telemt reads config from this path
-
+    volumes:
+    - "{{ telemt_config_dir }}:/etc/telemt:rw"
+    tmpfs:
+    - /run/telemt:rw,mode=1777,size=4m
     environment:
       RUST_LOG: "{{ telemt_rust_log | default('info')}}"
-
-    ports:
-      - "0.0.0.0:{{ telemt_public_port}}:443/tcp"   # Public TLS endpoint for Telegram clients (tg:// connections)
-      - "127.0.0.1:{{ telemt_api_port }}:9091/tcp"  # Host access: localhost only. Container access: handled by 172.16.0.0/12 whitelist
-
-    security_opt:
-      - "no-new-privileges:{{ security_no_new_privileges | default(true) | lower }}"
+    healthcheck:
+      test: [ "CMD", "/app/telemt", "healthcheck", "/etc/telemt/telemt.toml", "--mode", "liveness" ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     cap_drop:
       - ALL
-    #cap_add:
-    #  - NET_BIND_SERVICE
+    cap_add:
+      - NET_BIND_SERVICE
     read_only: "{{ security_read_only | default(true) | lower }}"
-    tmpfs:
-      - /tmp:rw,nosuid,nodev,noexec,size=16m
-
+    security_opt:
+    - "no-new-privileges:{{ security_no_new_privileges | default(true) | lower }}"
     deploy:
       resources:
         limits:
@@ -46,20 +49,16 @@ services:
         reservations:
           cpus: "{{ telemt_cpu_reservation }}"
           memory: "{{ telemt_memory_reservation }}"
-
     ulimits:
       nofile:
         soft: 65536 # High file descriptor limit: required for many concurrent Telegram connections
-        hard: 65536
+        hard: 262144
 
     logging:
       driver: "{{ log_driver }}"
       options:
         max-size: "{{ log_max_size }}"
         max-file: "{{ log_max_file }}"
-
-
-
 
   # Telemt panel
 {% if deploy_panel | default(true) | bool %}

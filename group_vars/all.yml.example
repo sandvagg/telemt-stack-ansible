@@ -8,6 +8,10 @@ telemt_prefer_ipv6:       false   # IPv6 preference: enable only if your network
 telemt_fast_mode:         true    #Performance: reduces latency by skipping some checks; disable only for debugging
 telemt_use_middle_proxy:  false
 telemt_ad_tag: ""
+telemt_config_strict: "true"
+telemt_me2dc_fallback: "false"
+telemt_beobachten: "true"
+telemt_beobachten_file: "cache/beobachten.txt"
 telemt_modes:
   # "classic"   # Unencrypted: fast but detectable; avoid if censorship is a concern
   # "secure"    # Encrypted, recommended for most deployments
@@ -28,6 +32,11 @@ telemt_api_port: 9091
 telemt_api_whitelist:           # Network-level API access control (CIDR ranges allowed to connect to telemt_api)
   - "172.16.0.0/12"
   # - "127.0.0.1/32"    # For debug
+
+telemt_tls_emulation: "true"
+telemt_tls_front_dir: "tlsfront"
+
+telemt_network_prefer: 4
 
 telemt_type: "direct"           # Routing mode: "direct" = connect straight to Telegram DCs; other types for proxy chains
 
@@ -55,7 +64,7 @@ panel_config_dir: "{{ telemt_base_dir }}/panel-config"
 bot_base_dir: "{{ telemt_base_dir }}/bot"
 
 # Images
-telemt_image: "whn0thacked/telemt-docker:3.3.28"
+telemt_image: "ghcr.io/telemt/telemt:3.4.13"
 panel_image: "ghcr.io/amirotin/telemt_panel:0.5.2"
 bot_image: "ghcr.io/sandvagg/telemt-bot:latest"
 
