@@ -5,9 +5,9 @@
 use_middle_proxy = {{ telemt_use_middle_proxy | default(true) | bool | lower }}
 log_level = "normal"
 fast_mode = {{ telemt_fast_mode | default(true) | bool | lower }}      # Performance: reduces latency by skipping some checks; disable only for debugging
-ad_tag = ""
-config_strict = {{ telemt_config_strict | default(bool) | bool | lower }}
-me2dc_fallback = {{ telemt_me2dc_fallback | default(bool) | bool | lower }}
+ad_tag = "{{ telemt_ad_tag | default('') }}"
+config_strict = {{ telemt_config_strict | default(true) | bool | lower }}
+me2dc_fallback = {{ telemt_me2dc_fallback | default(false) | bool | lower }}
 beobachten = {{ telemt_beobachten | default(true) | bool | lower }}
 beobachten_file = "{{ telemt_beobachten_file | default('cache/beobachten.txt') }}"
 tg_connect = 10
@@ -32,6 +32,7 @@ listen_addr_ipv6 = "::"                       # Bind to all IPv6 interfaces: ena
 enabled = {{ telemt_api | default(true) | bool | lower }} # API toggle: disable if not using panel/bot integration (reduces attack surface)
 listen = "{{ telemt_api_address | default('0.0.0.0') }}:{{ telemt_api_port | default(9091) }}" # Security: bind to 127.0.0.1 + Docker network whitelist preferred over 0.0.0.0
 whitelist = [{% for ip in telemt_api_whitelist %}"{{ ip }}"{% if not loop.last %}, {% endif %}{% endfor %}] # Network-level access control: only these CIDR ranges can call API endpoints
+auth_header = "{{ telemt_api_auth_header | default('') }}" # Static Authorization header value; empty disables API auth
 minimal_runtime_enabled = {{ telemt_minimal_runtime_enabled | default(false) | bool | lower }}
 minimal_runtime_cache_ttl_ms = 1000
 
@@ -39,6 +40,16 @@ minimal_runtime_cache_ttl_ms = 1000
 [[server.listeners]]
 ip = "0.0.0.0"
 announce_ip = "{{ telemt_announce_ip }}" # Optional: Public IP for tg:// links
+
+{% if telemt_deploy_web_proxy | default(false) | bool %}
+[[server.listeners]]
+ip = "0.0.0.0"
+port = {{ telemt_web_listener_port | default(18080) }}
+transport = "web"
+proxy_protocol = false
+web_client_ip_source = "x_forwarded_for"
+web_trusted_proxy_cidrs = [{% for cidr in (telemt_web_trusted_proxy_cidrs | default(['127.0.0.1/32'])) %}"{{ cidr }}"{% if not loop.last %}, {% endif %}{% endfor %}]
+{% endif %}
 
 [network]
 prefer = {{ telemt_network_prefer | default(4) }} # IPv6 preference: enable only if your network/Telegram DCs support it reliably
@@ -93,5 +104,34 @@ weight = 10
 [dc_overrides]
 {% for dc, addr in telemt_dc_overrides.items() %}
 "{{ dc }}" = "{{ addr }}"
+{% endfor %}
+{% endif %}
+
+{% if telemt_deploy_web_proxy | default(false) | bool %}
+[web]
+enabled = true
+carrier = "{{ telemt_web_carrier | default('https') }}"
+
+[[web.vhosts]]
+host = "{{ telemt_web_tls_domain }}"
+public_addr = "{{ telemt_web_public_addr }}"
+
+[web.vhosts.decoy]
+mode = "{{ telemt_web_decoy_mode | default('static_directory') }}"
+{% if telemt_web_decoy_mode | default('static_directory') == 'http_upstream' %}
+upstream = "{{ telemt_web_decoy_upstream | default('http://127.0.0.1:18081') }}"
+{% else %}
+directory = "{{ telemt_web_decoy_directory | default('/etc/telemt/telemt_public') }}"
+index = "index.html"
+{% endif %}
+
+# WEB profile for each user from secrets.yml -> telemt_users
+{% for username, secret in telemt_users.items() %}
+[[web.vhosts.profiles]]
+user = "{{ username }}"
+secret_mode = "{{ telemt_web_secret_mode | default('dd') }}"
+max_sessions = {{ telemt_web_max_sessions | default(8) }}
+max_streams = {{ telemt_web_max_streams | default(512) }}
+max_streams_per_session = {{ telemt_web_max_streams_per_session | default(64) }}
 {% endfor %}
 {% endif %}

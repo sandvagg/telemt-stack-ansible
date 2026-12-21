@@ -15,20 +15,27 @@ services:
     restart: unless-stopped
     user: "{{ telemt_uid }}:{{ telemt_gid }}"   # Dynamic uid
     networks:
-    - telemt-net
+      - telemt-net
     ports:
-    - "0.0.0.0:{{ telemt_public_port}}:443/tcp"   # Public TLS endpoint for Telegram clients (tg:// connections)
-    #- "127.0.0.1:9090:9090"                       # For metrics (prometheus, grafana, )
-    - "127.0.0.1:{{ telemt_api_port }}:9091/tcp"  # Host access: localhost only. Container access: handled by 172.16.0.0/12 whitelist
+      - "0.0.0.0:{{ telemt_public_port}}:443/tcp"   # Public TLS endpoint for Telegram clients (tg:// connections)
+      #- "127.0.0.1:9090:9090"                       # For metrics (prometheus, grafana, )
+      - "127.0.0.1:{{ telemt_api_port }}:9091/tcp"  # Host access: localhost only. Container access: handled by 172.16.0.0/12 whitelist
+{% if telemt_deploy_web_proxy | default(false) | bool %}
+      - "127.0.0.1:{{ telemt_web_listener_port | default(18080) }}:{{ telemt_web_listener_port | default(18080) }}"
+{% endif %}
     working_dir: /run/telemt
     command: ["/etc/telemt/telemt.toml"]        # Entry point: telemt reads config from this path
     volumes:
-    - "{{ telemt_config_dir }}:/etc/telemt:rw"
+      - "{{ telemt_config_dir }}:/etc/telemt:rw"
+{% if telemt_deploy_web_proxy | default(false) | bool %}
+      - "{{ telemt_public_dir }}:/etc/telemt/telemt_public"
+{% endif %}
     tmpfs:
-    - /run/telemt:rw,mode=1777,size=4m
+      - /run/telemt:rw,mode=1777,size=4m
     environment:
       RUST_LOG: "{{ telemt_rust_log | default('info')}}"
     healthcheck:
+      # Probes the API from inside the container (127.0.0.1) — add 127.0.0.1/32 to telemt_api_whitelist
       test: [ "CMD", "/app/telemt", "healthcheck", "/etc/telemt/telemt.toml", "--mode", "liveness" ]
       interval: 30s
       timeout: 5s
@@ -40,7 +47,7 @@ services:
       - NET_BIND_SERVICE
     read_only: "{{ security_read_only | default(true) | lower }}"
     security_opt:
-    - "no-new-privileges:{{ security_no_new_privileges | default(true) | lower }}"
+      - "no-new-privileges:{{ security_no_new_privileges | default(true) | lower }}"
     deploy:
       resources:
         limits:

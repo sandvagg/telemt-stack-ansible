@@ -28,17 +28,40 @@ telemt_censorship_fake_cert_len: 2048
 telemt_api: "true"              # API toggle: disable if not using panel/bot integration (reduces attack surface)
 telemt_api_address: "0.0.0.0"   # API bind address inside container (restricted by whitelist and docker-compose, not exposed publicly)
 telemt_api_port: 9091
-# API whitelist (access only from localhost)
+# API whitelist (Docker internal network + loopback for healthcheck inside container)
 telemt_api_whitelist:           # Network-level API access control (CIDR ranges allowed to connect to telemt_api)
   - "172.16.0.0/12"
-  # - "127.0.0.1/32"    # For debug
+  - "127.0.0.1/32"    # Required for the container healthcheck
 
 telemt_tls_emulation: "true"
 telemt_tls_front_dir: "tlsfront"
 
 telemt_network_prefer: 4
+telemt_ignore_time_skew: false
+telemt_minimal_runtime_enabled: false
 
 telemt_type: "direct"           # Routing mode: "direct" = connect straight to Telegram DCs; other types for proxy chains
+
+# === WEB MODE (telemt behind a reverse proxy) ===
+# Enables telemt HTTP transport and disguises traffic as a regular website.
+# IMPORTANT: FakeTLS secrets ("ee") are NOT supported in WEB mode — use "dd" or "plain".
+telemt_deploy_web_proxy: false
+telemt_web_tls_domain: "YOUR_DOMAIN"                 # Domain served by the reverse proxy
+telemt_web_public_addr: "YOUR_PUBLIC_IP:443"         # Address and port seen by clients
+telemt_web_listener_port: 18080                      # Internal telemt port for WEB transport
+telemt_web_carrier: "https"                          # "https", "https-lanes", "websocket" or "websocket-lanes"
+# Trusted reverse proxy addresses as seen inside the container (Docker gateway/proxy network, not 0.0.0.0/0)
+telemt_web_trusted_proxy_cidrs:
+  - "127.0.0.1/32"
+  - "172.16.0.0/12"
+telemt_web_decoy_mode: "static_directory"            # "http_upstream" or "static_directory"
+#telemt_web_decoy_upstream: "http://127.0.0.1:18081" # For http_upstream
+telemt_web_decoy_directory: "/etc/telemt/telemt_public" # For static_directory (matches the volume mount)
+# WEB profiles are generated automatically for every user from secrets.yml -> telemt_users
+telemt_web_secret_mode: "dd"
+telemt_web_max_sessions: 8
+telemt_web_max_streams: 512
+telemt_web_max_streams_per_session: 64
 
 # DC Overrides
 telemt_dc_overrides:            # Override default Telegram DC endpoints (use with caution, affects routing logic)
@@ -60,11 +83,12 @@ docker_network_driver: "bridge"
 # Paths
 telemt_base_dir: "/opt/telemt-stack"
 telemt_config_dir: "{{ telemt_base_dir }}/telemt_config"
+telemt_public_dir: "{{ telemt_base_dir }}/telemt_public"
 panel_config_dir: "{{ telemt_base_dir }}/panel-config"
 bot_base_dir: "{{ telemt_base_dir }}/bot"
 
 # Images
-telemt_image: "ghcr.io/telemt/telemt:3.4.13"
+telemt_image: "ghcr.io/telemt/telemt:3.5.7"
 panel_image: "ghcr.io/amirotin/telemt_panel:0.5.2"
 bot_image: "ghcr.io/sandvagg/telemt-bot:latest"
 

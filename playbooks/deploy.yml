@@ -62,6 +62,17 @@
       check_mode: no
       tags: [secrets, local]
 
+    - name: Generate telemt_api_auth_header if missing/short
+      set_fact:
+        _secrets: "{{ _secrets | combine(
+          {'telemt_api_auth_header': lookup('password', '/dev/null length=64 chars=hexdigits')},
+          recursive=True
+        ) }}"
+      when: (_secrets.telemt_api_auth_header | default('') | length) < 32
+      no_log: yes
+      check_mode: no
+      tags: [secrets, local]
+
     # === Panel password management: plain + hash ===
 
     - name: Validate existing panel_password_hash format (bcrypt)
@@ -368,9 +379,25 @@
       loop:
         - "{{ telemt_base_dir }}"
         - "{{ telemt_config_dir }}"
+        - "{{ telemt_public_dir }}"
         - "{{ panel_config_dir }}"
         - "{{ bot_base_dir }}"
       tags: [setup, config]
+
+    - name: Deploy decoy index.html
+      ansible.builtin.copy:
+        content: |
+          <!DOCTYPE html>
+          <html>
+          <head><title>404 Not Found</title></head>
+          <body><h1>404 Not Found</h1><p>The requested URL was not found on this server.</p></body>
+          </html>
+        dest: "{{ telemt_public_dir }}/index.html"
+        owner: "{{ telemt_uid }}"
+        group: "{{ telemt_gid }}"
+        mode: '0644'
+      when: telemt_deploy_web_proxy | default(false) | bool
+      tags: [config]
 
     # === RENDER CONFIGS ===
     - name: Deploy docker-compose.yml
