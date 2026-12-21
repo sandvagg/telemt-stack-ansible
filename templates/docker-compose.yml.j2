@@ -20,14 +20,14 @@ services:
       - "0.0.0.0:{{ telemt_public_port}}:443/tcp"   # Public TLS endpoint for Telegram clients (tg:// connections)
       #- "127.0.0.1:9090:9090"                       # For metrics (prometheus, grafana, )
       - "127.0.0.1:{{ telemt_api_port }}:9091/tcp"  # Host access: localhost only. Container access: handled by 172.16.0.0/12 whitelist
-{% if telemt_deploy_web_proxy | default(false) | bool %}
+{% if deploy_web_proxy | default(false) | bool %}
       - "127.0.0.1:{{ telemt_web_listener_port | default(18080) }}:{{ telemt_web_listener_port | default(18080) }}"
 {% endif %}
     working_dir: /run/telemt
     command: ["/etc/telemt/telemt.toml"]        # Entry point: telemt reads config from this path
     volumes:
       - "{{ telemt_config_dir }}:/etc/telemt:rw"
-{% if telemt_deploy_web_proxy | default(false) | bool %}
+{% if deploy_web_proxy | default(false) | bool %}
       - "{{ telemt_public_dir }}:/etc/telemt/telemt_public"
 {% endif %}
     tmpfs:
@@ -131,7 +131,8 @@ services:
       - BOT_TOKEN={{ bot_token }}
       - BOT_ADMIN_IDS={{ bot_admin_ids | join(',') }}
       - TELEMT_API_BASE={{ telemt_api_base | default('http://telemt:9091/v1') }}
-      - TELEMT_AUTH_HEADER={{ telemt_api_auth_header }}
+      - TELEMT_API_AUTH_HEADER={{ telemt_api_auth_header }}
+      - TELEMT_WEB_HOST={{ telemt_web_host if (deploy_web_proxy | default(false) | bool) else '' }}
       - LOG_LEVEL={{ bot_log_level | default('INFO') }}
       - BOT_PAGE_SIZE={{ bot_page_size | default('8') }}
       - DC_CACHE_TTL={{ dc_cache_ttl | default('60') }}

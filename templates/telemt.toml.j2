@@ -41,7 +41,7 @@ minimal_runtime_cache_ttl_ms = 1000
 ip = "0.0.0.0"
 announce_ip = "{{ telemt_announce_ip }}" # Optional: Public IP for tg:// links
 
-{% if telemt_deploy_web_proxy | default(false) | bool %}
+{% if deploy_web_proxy | default(false) | bool %}
 [[server.listeners]]
 ip = "0.0.0.0"
 port = {{ telemt_web_listener_port | default(18080) }}
@@ -107,13 +107,13 @@ weight = 10
 {% endfor %}
 {% endif %}
 
-{% if telemt_deploy_web_proxy | default(false) | bool %}
+{% if deploy_web_proxy | default(false) | bool %}
 [web]
 enabled = true
 carrier = "{{ telemt_web_carrier | default('https') }}"
 
 [[web.vhosts]]
-host = "{{ telemt_web_tls_domain }}"
+host = "{{ telemt_web_host }}"
 public_addr = "{{ telemt_web_public_addr }}"
 
 [web.vhosts.decoy]

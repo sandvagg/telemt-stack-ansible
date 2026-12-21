@@ -45,8 +45,8 @@ telemt_type: "direct"           # Routing mode: "direct" = connect straight to T
 # === WEB MODE (telemt behind a reverse proxy) ===
 # Enables telemt HTTP transport and disguises traffic as a regular website.
 # IMPORTANT: FakeTLS secrets ("ee") are NOT supported in WEB mode — use "dd" or "plain".
-telemt_deploy_web_proxy: false
-telemt_web_tls_domain: "YOUR_DOMAIN"                 # Domain served by the reverse proxy
+deploy_web_proxy: false
+telemt_web_host: "YOUR_DOMAIN"                 # Domain served by the reverse proxy
 telemt_web_public_addr: "YOUR_PUBLIC_IP:443"         # Address and port seen by clients
 telemt_web_listener_port: 18080                      # Internal telemt port for WEB transport
 telemt_web_carrier: "https"                          # "https", "https-lanes", "websocket" or "websocket-lanes"
@@ -90,7 +90,7 @@ bot_base_dir: "{{ telemt_base_dir }}/bot"
 # Images
 telemt_image: "ghcr.io/telemt/telemt:3.5.7"
 panel_image: "ghcr.io/amirotin/telemt_panel:0.5.2"
-bot_image: "ghcr.io/sandvagg/telemt-bot:latest"
+bot_image: "ghcr.io/sandvagg/telemt-bot:1.0.3"
 
 # Resources
 telemt_cpu_limit: "0.50"

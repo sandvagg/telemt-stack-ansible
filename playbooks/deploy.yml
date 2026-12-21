@@ -396,7 +396,7 @@
         owner: "{{ telemt_uid }}"
         group: "{{ telemt_gid }}"
         mode: '0644'
-      when: telemt_deploy_web_proxy | default(false) | bool
+      when: deploy_web_proxy | default(false) | bool
       tags: [config]
 
     # === RENDER CONFIGS ===

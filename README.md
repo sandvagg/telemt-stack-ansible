@@ -128,8 +128,8 @@ telemt_users:
 WEB mode enables telemt HTTP transport on an internal port (`telemt_web_listener_port`, default `18080`) and masks traffic as a regular HTTPS website. TLS terminates on a reverse proxy (HAProxy/nginx); traffic to telemt is plain HTTP on `127.0.0.1:18080`.
 
 ```yaml
-telemt_deploy_web_proxy: true
-telemt_web_tls_domain: "your.domain"
+deploy_web_proxy: true
+telemt_web_host: "your.domain"
 telemt_web_public_addr: "your.server.ip:443"
 telemt_web_listener_port: 18080
 telemt_web_carrier: "https"            # https | https-lanes | websocket | websocket-lanes
@@ -232,7 +232,7 @@ make logs     # Follow container logs over SSH
 |---|---|---|
 | **Telemt** (core) | [telemt/telemt](https://github.com/telemt/telemt) | `ghcr.io/telemt/telemt:3.5.7` |
 | **Panel** (web UI) | [amirotin/telemt_panel](https://github.com/amirotin/telemt_panel) | `ghcr.io/amirotin/telemt_panel:0.5.2` |
-| **Bot** (Telegram) | [sandvagg/telemt-bot](https://github.com/sandvagg/telemt-bot) | `ghcr.io/sandvagg/telemt-bot:latest` |
+| **Bot** (Telegram) | [sandvagg/telemt-bot](https://github.com/sandvagg/telemt-bot) | `ghcr.io/sandvagg/telemt-bot:1.0.3` |
 
 ## Project Structure
 
