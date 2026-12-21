@@ -47,7 +47,7 @@ venv/
 .venv/
 pip-wheel-metadata/
 
-# === ОС / РЕДАКТОРЫ ===
+# === OS / EDITORS ===
 .DS_Store
 .DS_Store?
 ._*
@@ -64,7 +64,7 @@ ehthumbs.db
 .vscode/
 *.iml
 
-# === КЛЮЧИ И СЕРТИФИКАТЫ (локальные) ===
+# === KEYS AND CERTIFICATES (local) ===
 *.pem
 *.key
 *.crt
@@ -74,6 +74,6 @@ ehthumbs.db
 
 
 # === TELEMT-SPECIFIC GENERATED ===
-# Сгенерированные конфиги (если будут рендериться локально)
+# Generated configs (if rendered locally)
 generated/
 output/

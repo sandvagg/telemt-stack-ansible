@@ -5,7 +5,7 @@ INVENTORY ?= inventory/hosts.ini
 PLAYBOOK  := playbooks/deploy.yml
 VERBOSE   ?=
 
-# Проверка venv
+# Check venv
 ansible-playbook:
 	@test -f $(ansible-playbook) || { \
 		echo "Virtual environment not found."; \
