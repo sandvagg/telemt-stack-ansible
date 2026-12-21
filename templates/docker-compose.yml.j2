@@ -118,6 +118,7 @@ services:
   telemt-bot:
     image: {{bot_image | default('ghcr.io/sandvagg/telemt-bot:latest') }}
     container_name: telemt-bot
+    user: "{{ telemt_uid }}:{{ telemt_gid }}"
     restart: unless-stopped
     depends_on:
       - telemt

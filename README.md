@@ -212,7 +212,7 @@ make logs     # Follow container logs over SSH
 
 ### System Changes
 - **Docker Engine & Compose Plugin**: installed automatically (Debian/Ubuntu)
-- **UFW**: opens `telemt_public_port/tcp` when UFW is active
+- **UFW**: opens `telemt_public_port/tcp` when UFW is active and `telemt_ufw_allow_public_port: true`
 - **Containers**: `cap_drop: ALL`, `read_only`, `no-new-privileges`, `tmpfs` for `/tmp`
 
 > All operations are idempotent. Re-running `make deploy` updates only changed files and restarts affected services.

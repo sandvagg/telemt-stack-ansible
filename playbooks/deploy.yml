@@ -75,10 +75,34 @@
 
     # === Panel password management: plain + hash ===
 
+    - name: Check bcrypt dependencies
+      assert:
+        that:
+          - lookup('pipe', 'python3 -c "import bcrypt" 2>/dev/null && echo ok') == 'ok'
+        fail_msg: "Install: pip install passlib bcrypt"
+      tags: [secrets, local]
+
     - name: Validate existing panel_password_hash format (bcrypt)
       ansible.builtin.set_fact:
         _panel_hash_valid: "{{ _secrets.panel_password_hash | default('') is match('^\\$2[aby]?\\$[0-9]{2}\\$[./A-Za-z0-9]{53}$') }}"
       check_mode: no
+      tags: [secrets, local]
+
+    - name: Check whether existing hash matches plain password
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -c
+          - "import bcrypt, sys; sys.exit(0 if bcrypt.checkpw(sys.argv[1].encode(), sys.argv[2].encode()) else 1)"
+          - "{{ _secrets.panel_password }}"
+          - "{{ _secrets.panel_password_hash }}"
+      register: _panel_hash_matches
+      changed_when: false
+      failed_when: false
+      no_log: yes
+      when:
+        - (_secrets.panel_password | default('') | length) > 0
+        - _panel_hash_valid
       tags: [secrets, local]
 
     # Case 1: Both missing → generate new plain password
@@ -98,7 +122,7 @@
         _panel_plain_password: "{{ _secrets.panel_password }}"
       when:
         - (_secrets.panel_password | default('') | length) > 0
-        - not _panel_hash_valid
+        - (not _panel_hash_valid) or ((_panel_hash_matches.rc | default(1)) != 0)
       no_log: yes
       check_mode: no
       tags: [secrets, local]
@@ -112,9 +136,7 @@
           {'panel_password_hash': (_panel_plain_password | password_hash('bcrypt', rounds=10))},
           recursive=True
         )}}"
-      when:
-        - _panel_plain_password is defined
-        - not _panel_hash_valid
+      when: _panel_plain_password is defined
       no_log: yes
       check_mode: no
       tags: [secrets, local]
@@ -129,13 +151,6 @@
       when: _panel_plain_password is defined
       no_log: yes
       check_mode: no
-      tags: [secrets, local]
-
-    - name: Check bcrypt dependencies
-      assert:
-        that:
-          - lookup('pipe', 'python3 -c "import bcrypt" 2>/dev/null && echo ok') == 'ok'
-        fail_msg: "Install: pip install passlib bcrypt"
       tags: [secrets, local]
 
     - name: Prepare telemt_users dict (base)
@@ -226,9 +241,13 @@
     - name: Validate required variables/secrets
       ansible.builtin.assert:
         that:
-          - telemt_public_host | default('') not in ["YOUR_PUBLIC_IP_OR_DOMAIN", "changeme"]
+          - telemt_public_host | default('') not in ["", "YOUR_PUBLIC_IP_OR_DOMAIN", "changeme"]
+          - not (deploy_web_proxy | default(false) | bool) or (telemt_web_host | default('') not in ["", "YOUR_DOMAIN"])
+          - not (deploy_web_proxy | default(false) | bool) or (telemt_web_public_addr | default('') not in ["", "YOUR_PUBLIC_IP:443"])
+          - not (deploy_web_proxy | default(false) | bool) or ('0.0.0.0/0' not in (telemt_web_trusted_proxy_cidrs | default([])))
           - not (deploy_bot | default(false) | bool) or (bot_token | default('') != "" and bot_token != "REPLACE_ME_FROM_@BotFather")
           - not (deploy_bot | default(false) | bool) or ((bot_admin_ids | default([]) | length) > 0)
+          - not (deploy_bot | default(false) | bool) or (0 not in (bot_admin_ids | default([]) | map('int') | list))
           - not (deploy_panel | default(true) | bool) or (
               (panel_password | default('') | length) > 0 or
               (panel_password_hash | default('') | length) > 10
@@ -382,6 +401,7 @@
         - "{{ telemt_public_dir }}"
         - "{{ panel_config_dir }}"
         - "{{ bot_base_dir }}"
+        - "{{ bot_base_dir }}/logs"
       tags: [setup, config]
 
     - name: Deploy decoy index.html
@@ -406,7 +426,7 @@
         dest: "{{ telemt_base_dir }}/docker-compose.yml"
         owner: telemt
         group: telemt
-        mode: '0644'
+        mode: '0600'
       notify: restart containers
       tags: [config, deploy]
 
@@ -414,7 +434,9 @@
       ansible.builtin.template:
         src: "../templates/telemt.toml.j2"
         dest: "{{ telemt_config_dir }}/telemt.toml"
-        mode: '0644'
+        owner: telemt
+        group: telemt
+        mode: '0600'
       notify: restart containers
       tags: [config]
 
@@ -422,7 +444,9 @@
       ansible.builtin.template:
         src: "../templates/panel-config.toml.j2"
         dest: "{{ panel_config_dir }}/config.toml"
-        mode: '0644'
+        owner: telemt
+        group: telemt
+        mode: '0600'
       notify: restart containers
       no_log: yes
       when: deploy_panel | default(true) | bool
@@ -445,6 +469,7 @@
         direction: in
         comment: "Telemt MTProto proxy"
       when:
+        - telemt_ufw_allow_public_port | default(true) | bool
         - ufw_status.rc == 0                        # Check thats ufw exists
         - "'Status: active' in ufw_status.stdout"   # Fw enabled
       tags: [firewall, setup]

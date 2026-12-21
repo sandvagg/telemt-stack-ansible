@@ -18,6 +18,7 @@ telemt_modes:
   - "tls"       # TLS masking: makes traffic look like HTTPS; critical for censorship evasion
 telemt_public_host: "YOUR_PUBLIC_IP_OR_DOMAIN"  # Public endpoint for Telegram client connections (used in tg:// deep links)
 telemt_public_port: 443
+telemt_ufw_allow_public_port: true              # Open telemt_public_port in UFW; set false when using a reverse proxy only
 telemt_inner_port:  443
 telemt_announce_ip: "YOUR_PUBLIC_IP"            # IP advertised to clients (critical for NAT/proxy setups, overrides public_host)
 telemt_tls_domain:  "YOUR_FAKE_DOMAIN"          # Fake domain for TLS handshake masking (anti-censorship, must not resolve to real server)
@@ -102,7 +103,7 @@ panel_cpu_limit: "0.25"
 panel_memory_limit: "128M"
 
 bot_cpu_limit: "0.25"
-bot_memory_limit: "128M"
+bot_memory_limit: "256M"
 
 # Logging
 log_driver: "json-file"
