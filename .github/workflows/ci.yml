@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  syntax-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r ansible-requirements.txt
+
+      - name: Install Ansible collections
+        run: ansible-galaxy collection install -r ansible-collections-requirements.yml
+
+      - name: Ansible syntax check
+        run: ansible-playbook playbooks/deploy.yml --syntax-check
+
+      - name: Template render smoke test
+        run: |
+          python - <<'PY'
+          import copy
+          import pathlib
+          import tomllib
+
+          import jinja2
+          import yaml
+
+          root = pathlib.Path(".")
+          all_vars = yaml.safe_load((root / "group_vars/all.yml.example").read_text())
+          secrets = yaml.safe_load((root / "secrets/secrets.yml.example").read_text())
+          secrets.update({
+              "panel_jwt_secret": "j" * 64,
+              "panel_password": "TestPass123",
+              "panel_password_hash": "$2b$10$" + "a" * 53,
+              "telemt_api_auth_header": "",
+          })
+
+          env = jinja2.Environment(undefined=jinja2.StrictUndefined)
+
+          def do_bool(value):
+              if isinstance(value, bool):
+                  return value
+              return str(value).lower() in ("1", "true", "yes", "on")
+
+          env.filters["bool"] = do_bool
+
+          for web_mode in (False, True):
+              variables = copy.deepcopy(all_vars)
+              variables.update(secrets)
+              variables.update({
+                  "telemt_uid": "999",
+                  "telemt_gid": "987",
+                  "docker_gid": "989",
+                  "telemt_deploy_web_proxy": web_mode,
+                  "telemt_public_host": "example.com",
+                  "telemt_tls_domain": "example.com",
+                  "telemt_announce_ip": "203.0.113.10",
+                  "telemt_web_tls_domain": "example.com",
+                  "telemt_web_public_addr": "203.0.113.10:443",
+                  "telemt_users": {"user1": "a" * 32},
+              })
+              for name in ("telemt.toml.j2", "docker-compose.yml.j2", "panel-config.toml.j2"):
+                  template = env.from_string((root / "templates" / name).read_text())
+                  rendered = template.render(**variables)
+                  if name.endswith(".toml.j2"):
+                      tomllib.loads(rendered)
+                  print(f"OK {name} web_mode={web_mode}")
+          PY
