@@ -1,33 +1,24 @@
-.PHONY: init check diff deploy deploy-minimal deploy-with-panel deploy-with-bot logs clean help
+.PHONY: init check plan diff deploy deploy-minimal deploy-with-panel deploy-with-bot logs clean clean-all help
 
 # Settings
 INVENTORY ?= inventory/hosts.ini
 PLAYBOOK  := playbooks/deploy.yml
 VERBOSE   ?=
 
-# Check venv
-ansible-playbook:
-	@test -f $(ansible-playbook) || { \
-		echo "Virtual environment not found."; \
-		echo "Install: python3 -m venv .venv && source .venv/bin/activate && pip install ansible-core passlib bcrypt"; \
-		echo "Install collection: ansible-galaxy collection install community.docker"; \
-		exit 1; \
-	}
-
 help:
 	@echo "Telemt Stack Ansible — proxy stack management"
 	@echo ""
 	@echo "Usage:"
-	@echo "  make init     			# Create secrets.yml from example (local)"
-	@echo "  make check    			# Check syntax"
-	@echo "  make diff					# Showing config diffs (read-only)"
-	@echo "  make deploy   			# Deploy using all.yml settings (main command)"
-	@echo "  deploy-minimal    	# Telemt only (temporary override)"
-	@echo "  deploy-with-panel 	# Telemt + Panel (temporary override)"
-	@echo "  deploy-with-bot   	# Telemt + Bot (temporary override)"
-	@echo "  make logs     			# Show container logs (requires SSH)"
-	@echo "  make clean    			# Delete generated local secrets (does not affect server)"
-	@echo "	 make clean all			# Delete secrets.yml and all.yml (does not affect server)"
+	@echo "  make init          # Create local configs from examples"
+	@echo "  make check         # Ansible syntax check only"
+	@echo "  make plan          # Preview changes (--check --diff, read-only)"
+	@echo "  make deploy        # Apply deployment using all.yml settings"
+	@echo "  make deploy-minimal    # Telemt only (temporary override)"
+	@echo "  make deploy-with-panel # Telemt + Panel (temporary override)"
+	@echo "  make deploy-with-bot   # Telemt + Bot (temporary override)"
+	@echo "  make logs          # Follow container logs over SSH"
+	@echo "  make clean         # Delete generated local secrets"
+	@echo "  make clean-all     # Delete secrets.yml and all.yml"
 
 init:
 	@cp -n secrets/secrets.yml.example secrets/secrets.yml 2>/dev/null || true
@@ -39,8 +30,10 @@ init:
 check:
 	ansible-playbook $(PLAYBOOK) -i $(INVENTORY) --syntax-check
 
-diff:
-	ansible-playbook $(PLAYBOOK) -i $(INVENTORY) --diff
+plan:
+	ansible-playbook $(PLAYBOOK) -i $(INVENTORY) --check --diff $(VERBOSE)
+
+diff: plan
 
 deploy:
 	@echo "Deploy using all.yml settings"
@@ -59,7 +52,7 @@ deploy-with-bot:
 	ansible-playbook $(PLAYBOOK) -i $(INVENTORY) -e '{"deploy_panel": false, "deploy_bot": true}' $(VERBOSE)
 
 logs:
-	ansible telemt_servers -a "docker compose -f {{ telemt_base_dir }}/docker-compose.yml logs -f"
+	ansible telemt_servers -b -a "docker compose -f {{ telemt_base_dir }}/docker-compose.yml logs -f"
 
 clean:
 	@rm -f secrets/secrets.yml secrets/panel-credentials.txt

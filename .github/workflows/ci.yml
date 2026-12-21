@@ -10,10 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
 
@@ -45,7 +45,9 @@ jobs:
               "panel_jwt_secret": "j" * 64,
               "panel_password": "TestPass123",
               "panel_password_hash": "$2b$10$" + "a" * 53,
-              "telemt_api_auth_header": "",
+              "telemt_api_auth_header": "test-api-token",
+              "bot_token": "123456:TEST",
+              "bot_admin_ids": [123456789],
           })
 
           env = jinja2.Environment(undefined=jinja2.StrictUndefined)
@@ -60,12 +62,17 @@ jobs:
           for web_mode in (False, True):
               variables = copy.deepcopy(all_vars)
               variables.update(secrets)
+              base = variables["telemt_base_dir"]
               variables.update({
                   "telemt_uid": "999",
                   "telemt_gid": "987",
                   "docker_gid": "989",
                   "deploy_bot": True,
                   "deploy_web_proxy": web_mode,
+                  "telemt_config_dir": f"{base}/telemt_config",
+                  "telemt_public_dir": f"{base}/telemt_public",
+                  "panel_config_dir": f"{base}/panel-config",
+                  "bot_base_dir": f"{base}/bot",
                   "telemt_public_host": "example.com",
                   "telemt_tls_domain": "example.com",
                   "telemt_announce_ip": "203.0.113.10",
@@ -73,10 +80,13 @@ jobs:
                   "telemt_web_public_addr": "203.0.113.10:443",
                   "telemt_users": {"user1": "a" * 32},
               })
-              for name in ("telemt.toml.j2", "docker-compose.yml.j2", "panel-config.toml.j2"):
+              for name in ("telemt.toml.j2", "docker-compose.yml.j2", "panel-config.toml.j2", "bot.env.j2"):
                   template = env.from_string((root / "templates" / name).read_text())
                   rendered = template.render(**variables)
+                  assert "{{" not in rendered, f"unresolved template variable in {name}"
                   if name.endswith(".toml.j2"):
                       tomllib.loads(rendered)
+                  elif name.endswith(".yml.j2"):
+                      yaml.safe_load(rendered)
                   print(f"OK {name} web_mode={web_mode}")
           PY

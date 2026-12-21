@@ -19,6 +19,7 @@ telemt_modes:
 telemt_public_host: "YOUR_PUBLIC_IP_OR_DOMAIN"  # Public endpoint for Telegram client connections (used in tg:// deep links)
 telemt_public_port: 443
 telemt_ufw_allow_public_port: true              # Open telemt_public_port in UFW; set false when using a reverse proxy only
+telemt_add_deploy_user_to_group: true           # Add the SSH deploy user to the telemt group for read access to configs/logs
 telemt_inner_port:  443
 telemt_announce_ip: "YOUR_PUBLIC_IP"            # IP advertised to clients (critical for NAT/proxy setups, overrides public_host)
 telemt_tls_domain:  "YOUR_FAKE_DOMAIN"          # Fake domain for TLS handshake masking (anti-censorship, must not resolve to real server)

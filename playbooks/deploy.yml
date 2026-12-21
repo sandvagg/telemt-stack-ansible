@@ -10,13 +10,28 @@
     secrets_file:    "{{ playbook_dir }}/../secrets/secrets.yml"
 
   tasks:
+    - name: Check whether secrets.yml exists
+      ansible.builtin.stat:
+        path: "{{ secrets_file }}"
+      register: _secrets_file_stat
+      check_mode: no
+      tags: [secrets, local]
+
+    - name: Require existing secrets.yml in check mode
+      ansible.builtin.assert:
+        that:
+          - _secrets_file_stat.stat.exists
+        fail_msg: "secrets/secrets.yml is missing. Run make init and configure it first."
+      when: ansible_check_mode
+      tags: [secrets, local]
+
     - name: Ensure secrets.yml exists (copy from example if missing)
       ansible.builtin.copy:
         src:  "{{ secrets_example }}"
         dest: "{{ secrets_file }}"
         mode: "0600"
         force: no
-      check_mode: no
+      when: not ansible_check_mode
       tags: [secrets, local]
 
     - name: Read example secrets
@@ -99,6 +114,7 @@
       register: _panel_hash_matches
       changed_when: false
       failed_when: false
+      check_mode: no
       no_log: yes
       when:
         - (_secrets.panel_password | default('') | length) > 0
@@ -157,6 +173,7 @@
       ansible.builtin.set_fact:
         _telemt_users_updated: "{{ _secrets.telemt_users | default({}) }}"
       check_mode: no
+      tags: [secrets, local]
 
     - name: Generate telemt_users.* secrets where empty/short
       ansible.builtin.set_fact:
@@ -184,7 +201,7 @@
         content: "{{ _secrets | to_nice_yaml(indent=2, sort_keys=False) }}"
         mode: "0600"
       no_log: yes
-      check_mode: no
+      when: not ansible_check_mode
       tags: [secrets, local]
 
     # === Display credentials ===
@@ -200,7 +217,9 @@
           Both plain password and hash are saved in secrets.yml.
           Keep this file secure (mode 0600, in .gitignore).
           ======================================================================
-      when: deploy_panel | default(true) | bool
+      when:
+        - deploy_panel | default(true) | bool
+        - not ansible_check_mode
       run_once: true
       changed_when: false
       tags: [secrets, local, always]
@@ -342,6 +361,7 @@
       shell: "getent group docker | cut -d: -f3"
       register: _docker_gid_info
       changed_when: false
+      check_mode: no
       args:
         executable: /bin/bash
       tags: [setup, permissions]
@@ -374,18 +394,30 @@
       ansible.builtin.command: id -g telemt
       register: telemt_group_info
       changed_when: false
+      check_mode: no
       tags: [setup, permissions]
 
     - name: Get telemt user info
       ansible.builtin.command: id -u telemt
       register: telemt_user_info
       changed_when: false
+      check_mode: no
       tags: [setup, permissions]
 
     - name: Set UID and GID facts
       set_fact:
         telemt_uid: "{{ telemt_user_info.stdout }}"
         telemt_gid: "{{ telemt_group_info.stdout }}"
+      tags: [setup, permissions]
+
+    - name: Add deploy user to telemt group
+      ansible.builtin.user:
+        name: "{{ ansible_user }}"
+        groups: telemt
+        append: yes
+      when:
+        - telemt_add_deploy_user_to_group | default(true) | bool
+        - ansible_user | default('') not in ['', 'root']
       tags: [setup, permissions]
 
     - name: Create base directories
@@ -415,7 +447,7 @@
         dest: "{{ telemt_public_dir }}/index.html"
         owner: "{{ telemt_uid }}"
         group: "{{ telemt_gid }}"
-        mode: '0644'
+        mode: '0640'
       when: deploy_web_proxy | default(false) | bool
       tags: [config]
 
@@ -424,9 +456,9 @@
       ansible.builtin.template:
         src: "../templates/docker-compose.yml.j2"
         dest: "{{ telemt_base_dir }}/docker-compose.yml"
-        owner: telemt
+        owner: root
         group: telemt
-        mode: '0600'
+        mode: '0640'
       notify: restart containers
       tags: [config, deploy]
 
@@ -436,7 +468,7 @@
         dest: "{{ telemt_config_dir }}/telemt.toml"
         owner: telemt
         group: telemt
-        mode: '0600'
+        mode: '0640'
       notify: restart containers
       tags: [config]
 
@@ -444,12 +476,24 @@
       ansible.builtin.template:
         src: "../templates/panel-config.toml.j2"
         dest: "{{ panel_config_dir }}/config.toml"
-        owner: telemt
+        owner: root
         group: telemt
-        mode: '0600'
+        mode: '0640'
       notify: restart containers
       no_log: yes
       when: deploy_panel | default(true) | bool
+      tags: [config]
+
+    - name: Deploy bot.env
+      ansible.builtin.template:
+        src: "../templates/bot.env.j2"
+        dest: "{{ bot_base_dir }}/bot.env"
+        owner: root
+        group: telemt
+        mode: '0640'
+      notify: restart containers
+      no_log: yes
+      when: deploy_bot | default(false) | bool
       tags: [config]
 
     # === FIREWALL: UFW ===
