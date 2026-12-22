@@ -1,0 +1,10 @@
+---
+profile: min
+skip_list:
+  - yaml[colons]
+  - yaml[truthy]
+  - jinja[spacing]
+  - fqcn[action-core]
+  - no-relative-paths
+  - run-once
+  - risky-shell-pipe

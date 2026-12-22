@@ -91,6 +91,7 @@ telemt_api_whitelist:
 ### `secrets/secrets.yml`
 ```yaml
 # === Panel Authentication (Choose ONE method) ===
+panel_admin_username: "panel_admin"      # must not be "admin"
 
 # Method A: Plain password (recommended)
 # The hash will be auto-generated on first deploy
@@ -130,7 +131,7 @@ telemt_web_secret_mode: "dd"
 ```
 
 - FakeTLS secrets (`ee`) are not supported in WEB mode; use `dd` or `plain`.
-- `telemt_web_trusted_proxy_cidrs` must contain the reverse proxy addresses as seen inside the container; do not use `0.0.0.0/0`.
+- `telemt_web_trusted_proxy_cidrs` must be non-empty and contain the reverse proxy addresses as seen inside the container; do not use `0.0.0.0/0`.
 - When clients use only the reverse proxy, set `telemt_ufw_allow_public_port: false` and keep the direct port closed.
 - See `group_vars/all.yml.example` for all WEB variables.
 
@@ -232,10 +233,14 @@ telemt-stack-ansible/
 ├── secrets/
 │   ├── secrets.yml.example       # Secrets template
 │   └── secrets.yml               # Local secrets (gitignored)
+├── .github/workflows/ci.yml      # CI lint, syntax, and template checks
+├── .ansible-lint                 # ansible-lint configuration
+├── .yamllint.yml                 # yamllint configuration
 ├── inventory/
 │   └── hosts.ini.example         # Inventory template
 ├── ansible-collections-requirements.yml
 ├── ansible-requirements.txt
+├── requirements-lint.txt
 ├── Makefile                      # Convenient commands
 ├── ansible.cfg                   # Ansible settings
 └── README.md
@@ -263,6 +268,7 @@ Directories are `0750` and service configs are `0640` with the `telemt` group, s
 - If you set `panel_password` (plain), the hash is auto-generated and stored in `panel_password_hash`.
 - Changing `panel_password` triggers hash regeneration on next deploy.
 - If only `panel_password_hash` is set (no plain), the system operates in "hash-only" mode
+- `panel_admin_username` must not be `admin` or empty.
 
 ## Cleanup
 

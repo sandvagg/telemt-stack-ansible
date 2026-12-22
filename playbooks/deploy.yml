@@ -7,7 +7,7 @@
   connection: local
   vars:
     secrets_example: "{{ playbook_dir }}/../secrets/secrets.yml.example"
-    secrets_file:    "{{ playbook_dir }}/../secrets/secrets.yml"
+    secrets_file: "{{ playbook_dir }}/../secrets/secrets.yml"
 
   tasks:
     - name: Check whether secrets.yml exists
@@ -27,7 +27,7 @@
 
     - name: Ensure secrets.yml exists (copy from example if missing)
       ansible.builtin.copy:
-        src:  "{{ secrets_example }}"
+        src: "{{ secrets_example }}"
         dest: "{{ secrets_file }}"
         mode: "0600"
         force: no
@@ -211,7 +211,7 @@
           ======================================================================
           TELEMT PANEL CREDENTIALS
           ======================================================================
-          Login:    {{ _secrets.panel_admin_username | default('admin') }}
+          Login:    {{ _secrets.panel_admin_username | default('') }}
           Password: {{ _panel_plain_password | default('*** (hash-only mode) ***') }}
 
           Both plain password and hash are saved in secrets.yml.
@@ -230,7 +230,7 @@
     #     content: |
     #       Telemt Panel Credentials
     #       ========================
-    #       Login:    {{ _secrets.panel_admin_username | default('admin') }}
+    #       Login:    {{ _secrets.panel_admin_username | default('') }}
     #       Password: {{ _panel_plain_password | default('*** hash-only ***') }}
     #       Generated: {{ ansible_date_time.iso8601 | default('unknown') }}
     #     dest: "../secrets/panel-credentials.txt"
@@ -251,6 +251,11 @@
   vars_files:
     - "{{ playbook_dir }}/../group_vars/all.yml"
 
+  vars:
+    docker_apt_key_url: "https://download.docker.com/linux/debian/gpg"
+    docker_apt_key_fingerprint: "9DC858229FC7DD38854AE2D88D81803C0EBFCD88"
+    docker_apt_keyring_path: "/etc/apt/keyrings/docker.gpg"
+
   pre_tasks:
 
     - name: Load secrets.yml (generated in play 1)
@@ -263,10 +268,12 @@
           - telemt_public_host | default('') not in ["", "YOUR_PUBLIC_IP_OR_DOMAIN", "changeme"]
           - not (deploy_web_proxy | default(false) | bool) or (telemt_web_host | default('') not in ["", "YOUR_DOMAIN"])
           - not (deploy_web_proxy | default(false) | bool) or (telemt_web_public_addr | default('') not in ["", "YOUR_PUBLIC_IP:443"])
+          - not (deploy_web_proxy | default(false) | bool) or ((telemt_web_trusted_proxy_cidrs | default([])) | length > 0)
           - not (deploy_web_proxy | default(false) | bool) or ('0.0.0.0/0' not in (telemt_web_trusted_proxy_cidrs | default([])))
           - not (deploy_bot | default(false) | bool) or (bot_token | default('') != "" and bot_token != "REPLACE_ME_FROM_@BotFather")
           - not (deploy_bot | default(false) | bool) or ((bot_admin_ids | default([]) | length) > 0)
           - not (deploy_bot | default(false) | bool) or (0 not in (bot_admin_ids | default([]) | map('int') | list))
+          - not (deploy_panel | default(true) | bool) or (panel_admin_username | default('') | lower not in ['', 'admin'])
           - not (deploy_panel | default(true) | bool) or (
               (panel_password | default('') | length) > 0 or
               (panel_password_hash | default('') | length) > 10
@@ -301,14 +308,84 @@
       when: ansible_os_family == "Debian"
       tags: [docker, setup]
 
-    - name: Add Docker official GPG key
+    - name: Read installed Docker apt key fingerprint
       ansible.builtin.shell: |
-        curl -fsSL https://download.docker.com/linux/debian/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
-        chmod a+r /etc/apt/keyrings/docker.gpg
+        set -o pipefail
+        gpg --batch --with-colons --show-keys "{{ docker_apt_keyring_path }}" 2>/dev/null \
+          | awk -F: '$1 == "fpr" { print $10; exit }'
       args:
-        creates: /etc/apt/keyrings/docker.gpg
+        executable: /bin/bash
+      register: _docker_keyring_fingerprint
+      changed_when: false
+      failed_when: false
+      check_mode: no
       when: ansible_os_family == "Debian"
       tags: [docker, setup]
+
+    - name: Install verified Docker apt key
+      when:
+        - ansible_os_family == "Debian"
+        - not ansible_check_mode
+        - (_docker_keyring_fingerprint.stdout | default('')) != docker_apt_key_fingerprint
+      tags: [docker, setup]
+      block:
+        - name: Create temporary file for Docker apt key
+          ansible.builtin.tempfile:
+            state: file
+            prefix: docker-gpg-
+            suffix: .asc
+          register: _docker_key_tmp
+
+        - name: Download Docker apt key
+          ansible.builtin.get_url:
+            url: "{{ docker_apt_key_url }}"
+            dest: "{{ _docker_key_tmp.path }}"
+            mode: '0600'
+
+        - name: Read downloaded Docker apt key fingerprint
+          ansible.builtin.shell: |
+            set -o pipefail
+            gpg --batch --with-colons --show-keys "{{ _docker_key_tmp.path }}" 2>/dev/null \
+              | awk -F: '$1 == "fpr" { print $10; exit }'
+          args:
+            executable: /bin/bash
+          register: _docker_downloaded_fingerprint
+          changed_when: false
+
+        - name: Verify Docker apt key fingerprint
+          ansible.builtin.assert:
+            that:
+              - _docker_downloaded_fingerprint.stdout == docker_apt_key_fingerprint
+            fail_msg: >-
+              Downloaded Docker apt key fingerprint
+              {{ _docker_downloaded_fingerprint.stdout | default('') }}
+              does not match expected {{ docker_apt_key_fingerprint }}.
+            quiet: true
+
+        - name: Dearmor Docker apt key
+          ansible.builtin.command:
+            argv:
+              - gpg
+              - --batch
+              - --yes
+              - --dearmor
+              - --output
+              - "{{ docker_apt_keyring_path }}"
+              - "{{ _docker_key_tmp.path }}"
+          changed_when: true
+
+        - name: Set Docker apt key permissions
+          ansible.builtin.file:
+            path: "{{ docker_apt_keyring_path }}"
+            mode: '0644'
+      always:
+        - name: Remove temporary Docker apt key file
+          ansible.builtin.file:
+            path: "{{ _docker_key_tmp.path }}"
+            state: absent
+          when:
+            - _docker_key_tmp is defined
+            - _docker_key_tmp.path | default('') | length > 0
 
     - name: Determine Docker repository release
       ansible.builtin.set_fact:
@@ -335,7 +412,9 @@
     - name: Update apt cache after adding Docker repository
       ansible.builtin.apt:
         update_cache: true
-      when: ansible_os_family == "Debian"
+      when:
+        - ansible_os_family == "Debian"
+        - docker_repo is changed
       tags: [docker, setup]
 
     - name: Install Docker Engine & Compose Plugin
@@ -533,5 +612,5 @@
       community.docker.docker_compose_v2:
         project_src: "{{ telemt_base_dir }}"
         state: present
-        recreate: always
+        recreate: auto
       listen: "restart containers"

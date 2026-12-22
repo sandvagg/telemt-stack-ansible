@@ -60,5 +60,5 @@ clean:
 
 clean-all:
 	@rm -f secrets/secrets.yml
-	@rm -f all.yml
-	@echo "Secrets.yml and all.yml have been deleted"
+	@rm -f group_vars/all.yml
+	@echo "secrets.yml and all.yml have been deleted"
