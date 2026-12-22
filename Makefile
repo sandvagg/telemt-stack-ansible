@@ -1,8 +1,9 @@
-.PHONY: init check plan diff deploy deploy-minimal deploy-with-panel deploy-with-bot logs clean clean-all help
+.PHONY: init check plan diff deploy deploy-minimal deploy-with-panel deploy-with-bot backup logs clean clean-all help
 
 # Settings
 INVENTORY ?= inventory/hosts.ini
 PLAYBOOK  := playbooks/deploy.yml
+BACKUP_PLAYBOOK := playbooks/backup.yml
 VERBOSE   ?=
 
 help:
@@ -16,6 +17,7 @@ help:
 	@echo "  make deploy-minimal    # Telemt only (temporary override)"
 	@echo "  make deploy-with-panel # Telemt + Panel (temporary override)"
 	@echo "  make deploy-with-bot   # Telemt + Bot (temporary override)"
+	@echo "  make backup        # Create a timestamped stack configuration backup"
 	@echo "  make logs          # Follow container logs over SSH"
 	@echo "  make clean         # Delete generated local secrets"
 	@echo "  make clean-all     # Delete secrets.yml and all.yml"
@@ -29,6 +31,7 @@ init:
 
 check:
 	ansible-playbook $(PLAYBOOK) -i $(INVENTORY) --syntax-check
+	ansible-playbook $(BACKUP_PLAYBOOK) -i $(INVENTORY) --syntax-check
 
 plan:
 	ansible-playbook $(PLAYBOOK) -i $(INVENTORY) --check --diff $(VERBOSE)
@@ -50,6 +53,9 @@ deploy-with-panel:
 deploy-with-bot:
 	@echo "Deploy: Telemt + Bot"
 	ansible-playbook $(PLAYBOOK) -i $(INVENTORY) -e '{"deploy_panel": false, "deploy_bot": true}' $(VERBOSE)
+
+backup:
+	ansible-playbook $(BACKUP_PLAYBOOK) -i $(INVENTORY) $(VERBOSE)
 
 logs:
 	ansible telemt_servers -b -a "docker compose -f {{ telemt_base_dir }}/docker-compose.yml logs -f"

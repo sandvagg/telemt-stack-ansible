@@ -89,6 +89,10 @@ telemt_public_dir: "{{ telemt_base_dir }}/telemt_public"
 panel_config_dir: "{{ telemt_base_dir }}/panel-config"
 bot_base_dir: "{{ telemt_base_dir }}/bot"
 
+# Backups
+telemt_backup_dir: "/var/backups/telemt-stack"  # Root-only directory for timestamped stack configuration archives
+telemt_backup_retention_days: 7                 # Remove backup archives older than this many days
+
 # Images
 telemt_image: "ghcr.io/telemt/telemt:3.5.17"
 panel_image: "ghcr.io/amirotin/telemt_panel:0.6.2"

@@ -1,0 +1,106 @@
+---
+
+- name: Backup Telemt Stack
+  hosts: telemt_servers
+  become: false
+  gather_facts: yes
+  gather_subset:
+    - min
+
+  vars_files:
+    - "{{ playbook_dir }}/../group_vars/all.yml"
+
+  vars:
+    _backup_dir: "{{ telemt_backup_dir | default('/var/backups/telemt-stack') }}"
+    _backup_retention_days: "{{ telemt_backup_retention_days | default(7) }}"
+
+  tasks:
+    - name: Compute UTC backup timestamp
+      ansible.builtin.command: date -u +%Y%m%dT%H%M%SZ
+      register: _backup_timestamp
+      changed_when: false
+      check_mode: no
+      tags: [backup]
+
+    - name: Validate backup retention days
+      ansible.builtin.assert:
+        that:
+          - _backup_retention_days | int >= 1
+        fail_msg: "telemt_backup_retention_days must be at least 1."
+      tags: [backup, validate]
+
+    - name: Set backup archive path
+      ansible.builtin.set_fact:
+        _backup_archive: "{{ _backup_dir }}/telemt-stack-{{ _backup_timestamp.stdout | trim }}.tar.gz"
+      tags: [backup]
+
+    - name: Create backup archive and remove expired backups
+      become: yes
+      tags: [backup]
+      block:
+        - name: Ensure backup directory exists
+          ansible.builtin.file:
+            path: "{{ _backup_dir }}"
+            state: directory
+            owner: root
+            group: root
+            mode: '0700'
+
+        - name: Check stack configuration paths
+          ansible.builtin.stat:
+            path: "{{ item }}"
+          loop:
+            - "{{ telemt_base_dir }}/docker-compose.yml"
+            - "{{ telemt_config_dir | default(telemt_base_dir ~ '/telemt_config') }}"
+            - "{{ telemt_public_dir | default(telemt_base_dir ~ '/telemt_public') }}"
+            - "{{ panel_config_dir | default(telemt_base_dir ~ '/panel-config') }}"
+            - "{{ bot_base_dir | default(telemt_base_dir ~ '/bot') }}/bot.env"
+          register: _backup_source_stats
+
+        - name: Select existing stack configuration paths
+          ansible.builtin.set_fact:
+            _backup_sources: >-
+              {{ _backup_source_stats.results
+                 | selectattr('stat.exists')
+                 | map(attribute='item')
+                 | list }}
+
+        - name: Require stack configuration files
+          ansible.builtin.assert:
+            that:
+              - _backup_sources | length > 0
+            fail_msg: "No Telemt stack configuration found under {{ telemt_base_dir }}."
+
+        - name: Check whether current backup archive exists
+          ansible.builtin.stat:
+            path: "{{ _backup_archive }}"
+          register: _backup_archive_stat
+          check_mode: no
+
+        - name: Create stack configuration archive
+          community.general.archive:
+            path: "{{ _backup_sources }}"
+            dest: "{{ _backup_archive }}"
+            format: gz
+            force_archive: true
+            owner: root
+            group: root
+            mode: '0600'
+          when: not _backup_archive_stat.stat.exists
+
+        - name: Find expired backup archives
+          ansible.builtin.find:
+            paths: "{{ _backup_dir }}"
+            patterns: "telemt-stack-*.tar.gz"
+            file_type: file
+            age: "{{ _backup_retention_days | int }}d"
+            age_stamp: mtime
+          register: _backup_expired
+
+        - name: Remove expired backup archives
+          ansible.builtin.file:
+            path: "{{ item.path }}"
+            state: absent
+          loop: "{{ _backup_expired.files }}"
+          loop_control:
+            label: "{{ item.path }}"

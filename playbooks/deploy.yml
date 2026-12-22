@@ -245,7 +245,7 @@
 
 - name: Deploy Telemt Stack
   hosts: telemt_servers
-  become: yes
+  become: false
   gather_facts: yes
 
   vars_files:
@@ -288,6 +288,7 @@
   tasks:
 
     - name: Install prerequisites for Docker
+      become: yes
       ansible.builtin.apt:
         name:
           - apt-transport-https
@@ -301,6 +302,7 @@
       tags: [docker, setup]
 
     - name: Ensure /etc/apt/keyrings directory exists
+      become: yes
       ansible.builtin.file:
         path: /etc/apt/keyrings
         state: directory
@@ -323,6 +325,7 @@
       tags: [docker, setup]
 
     - name: Install verified Docker apt key
+      become: yes
       when:
         - ansible_os_family == "Debian"
         - not ansible_check_mode
@@ -400,6 +403,7 @@
       tags: [docker, setup]
 
     - name: Add Docker repository
+      become: yes
       ansible.builtin.copy:
         content: |
           deb [arch={{ docker_arch }} signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/debian {{ docker_repo_release }} stable
@@ -410,6 +414,7 @@
       tags: [docker, setup]
 
     - name: Update apt cache after adding Docker repository
+      become: yes
       ansible.builtin.apt:
         update_cache: true
       when:
@@ -418,6 +423,7 @@
       tags: [docker, setup]
 
     - name: Install Docker Engine & Compose Plugin
+      become: yes
       ansible.builtin.apt:
         name:
           - docker-ce
@@ -430,6 +436,7 @@
       tags: [docker, setup]
 
     - name: Ensure Docker service is enabled and started
+      become: yes
       ansible.builtin.systemd:
         name: docker
         state: started
@@ -451,6 +458,7 @@
       tags: [setup, permissions]
 
     - name: Create telemt group with dynamic GID
+      become: yes
       group:
         name: telemt
         system: yes
@@ -459,6 +467,7 @@
       tags: [setup, permissions]
 
     - name: Create telemt user with dynamic UID
+      become: yes
       user:
         name: telemt
         group: telemt
@@ -490,6 +499,7 @@
       tags: [setup, permissions]
 
     - name: Add deploy user to telemt group
+      become: yes
       ansible.builtin.user:
         name: "{{ ansible_user }}"
         groups: telemt
@@ -500,6 +510,7 @@
       tags: [setup, permissions]
 
     - name: Create base directories
+      become: yes
       ansible.builtin.file:
         path: "{{ item }}"
         state: directory
@@ -516,6 +527,7 @@
       tags: [setup, config]
 
     - name: Deploy decoy index.html
+      become: yes
       ansible.builtin.copy:
         content: |
           <!DOCTYPE html>
@@ -532,6 +544,7 @@
 
     # === RENDER CONFIGS ===
     - name: Deploy docker-compose.yml
+      become: yes
       ansible.builtin.template:
         src: "../templates/docker-compose.yml.j2"
         dest: "{{ telemt_base_dir }}/docker-compose.yml"
@@ -542,6 +555,7 @@
       tags: [config, deploy]
 
     - name: Deploy telemt.toml
+      become: yes
       ansible.builtin.template:
         src: "../templates/telemt.toml.j2"
         dest: "{{ telemt_config_dir }}/telemt.toml"
@@ -552,6 +566,7 @@
       tags: [config]
 
     - name: Deploy panel config.toml
+      become: yes
       ansible.builtin.template:
         src: "../templates/panel-config.toml.j2"
         dest: "{{ panel_config_dir }}/config.toml"
@@ -564,6 +579,7 @@
       tags: [config]
 
     - name: Deploy bot.env
+      become: yes
       ansible.builtin.template:
         src: "../templates/bot.env.j2"
         dest: "{{ bot_base_dir }}/bot.env"
@@ -577,6 +593,7 @@
 
     # === FIREWALL: UFW ===
     - name: Check if UFW is active
+      become: yes
       ansible.builtin.command: ufw status
       register: ufw_status
       changed_when: false
@@ -585,6 +602,7 @@
       tags: [firewall, setup]
 
     - name: Allow telemt public port through UFW (IPv4)
+      become: yes
       community.general.ufw:
         rule: allow
         port: "{{ telemt_public_port }}"
@@ -599,6 +617,7 @@
 
     # === DOCKER COMPOSE DEPLOY ===
     - name: Start Telemt stack
+      become: yes
       community.docker.docker_compose_v2:
         project_src: "{{ telemt_base_dir }}"
         state: present
@@ -609,6 +628,7 @@
 
   handlers:
     - name: Restart telemt stack
+      become: yes
       community.docker.docker_compose_v2:
         project_src: "{{ telemt_base_dir }}"
         state: present

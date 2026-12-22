@@ -32,10 +32,12 @@ jobs:
         run: yamllint .
 
       - name: Lint Ansible
-        run: ansible-lint playbooks/deploy.yml
+        run: ansible-lint playbooks/deploy.yml playbooks/backup.yml
 
       - name: Ansible syntax check
-        run: ansible-playbook playbooks/deploy.yml --syntax-check
+        run: |
+          ansible-playbook playbooks/deploy.yml --syntax-check
+          ansible-playbook playbooks/backup.yml --syntax-check
 
       - name: Template render smoke test
         run: |

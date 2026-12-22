@@ -11,6 +11,7 @@ Automated deployment of **Telemt (MTProto proxy) + Panel + Bot** via Ansible & D
 - [Configuration](#configuration)
 - [WEB Mode](#web-mode)
 - [Usage](#usage)
+- [Backups](#backups)
 - [What's Created on Server](#whats-created-on-server)
 - [Components](#components)
 - [Upstream](#upstream)
@@ -161,6 +162,7 @@ backend telemt_web
 make check    # Ansible syntax check only (safe, no remote changes)
 make plan     # Preview changes with --check --diff (read-only, no remote or secret changes)
 make deploy   # Full deployment based on all.yml settings
+make backup   # Create a timestamped stack configuration backup on target hosts
 ```
 
 ### Quick Combinations (temporarily override `all.yml`)
@@ -169,6 +171,18 @@ make deploy-minimal     # Only Telemt (proxy core)
 make deploy-with-panel  # Telemt + Panel
 make deploy-with-bot    # Telemt + Bot
 ```
+
+## Backups
+
+`make backup` creates a timestamped archive of the stack configuration on each target host.
+
+- Archive: `/var/backups/telemt-stack/telemt-stack-<UTC timestamp>.tar.gz`, owner `root:root`, mode `0600`.
+- Directory: `/var/backups/telemt-stack/`, owner `root:root`, mode `0700`.
+- Contents under `/opt/telemt-stack`: `docker-compose.yml`, `telemt_config/`, `telemt_public/`, `panel-config/`, and `bot/bot.env` when present.
+- Retention: archives matching `telemt-stack-*.tar.gz` older than `telemt_backup_retention_days` (default `7`) are removed.
+- Set `telemt_backup_dir` to change the backup directory.
+
+Archives contain stack secrets, including `bot/bot.env` and API or panel credentials when those files exist.
 
 ## What's Created on Server
 
@@ -228,7 +242,9 @@ This project orchestrates the following components:
 
 ```
 telemt-stack-ansible/
-├── playbooks/deploy.yml          # Main playbook (2 plays: secrets → deploy)
+├── playbooks/
+│   ├── deploy.yml                # Main playbook (2 plays: secrets → deploy)
+│   └── backup.yml                # Timestamped configuration backups
 ├── templates/                    # Jinja2 configuration templates
 │   ├── docker-compose.yml.j2
 │   ├── telemt.toml.j2
@@ -266,8 +282,9 @@ Directories are `0750` and service configs are `0640` with the `telemt` group, s
 
 ### Dry Run and Privileges
 - `make check` checks playbook syntax locally.
-- `make plan` runs `--check --diff` and changes nothing locally or remotely.
-- `make deploy` applies changes and uses `become` for system tasks.
+- `make plan` runs `--check --diff` and changes nothing locally or remotely. The local secrets play does not write `secrets/secrets.yml` in check mode.
+- `make deploy` applies changes. Only tasks that require root use `become`: Docker apt setup, Docker GPG key, repository, package cache, package install, Docker service, system user and group creation, adding the deploy user to the `telemt` group, directory creation, config templates, UFW, starting the stack, and the restart handler. Validation, fact gathering, and read-only checks run as the SSH user.
+- `make backup` uses `become` on target hosts to create `/var/backups/telemt-stack/`, write the root-only archive, and remove expired archives. The archive contains stack secrets.
 - Access to the Docker socket is equivalent to root, regardless of file permissions.
 
 ### Password Management

@@ -22,7 +22,6 @@ ansible_python_interpreter=auto_silent
 # ansible_ssh_private_key_file=~/.ssh/id_ed25519
 # ansible_ssh_common_args='-o StrictHostKeyChecking=accept-new'
 
-# Privilege escalation: run tasks with sudo (required for system-level changes like Docker, firewall)
-ansible_become=true
+# Privilege escalation: playbooks enable become per task where root is required
 ansible_become_method=sudo
 # ansible_become_password=your_sudo_password  # Uncomment if sudo requires password (prefer NOPASSWD for automation)
