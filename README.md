@@ -137,14 +137,20 @@ telemt_web_secret_mode: "dd"
 
 Minimal HAProxy backend:
 ```haproxy
+defaults
+    mode http
+    timeout client 65s
+    timeout server 65s
+
 frontend telemt_https
     bind :443 ssl crt /etc/haproxy/certs/your.domain.pem alpn h2,http/1.1
-    mode http
+    http-request del-header X-Forwarded-For
     http-request set-header X-Forwarded-For %[src]
     default_backend telemt_web
 
 backend telemt_web
     mode http
+    retries 0
     server telemt_local 127.0.0.1:18080 proto h1
 ```
 
@@ -214,9 +220,9 @@ This project orchestrates the following components:
 
 | Component | Repository | Docker Image |
 |-----------|------------|--------------|
-| **Telemt** (Proxy Core) | [telemt/telemt](https://github.com/telemt/telemt) | `ghcr.io/telemt/telemt:3.5.7` |
-| **Panel** (Web UI) | [amirotin/telemt_panel](https://github.com/amirotin/telemt_panel) | `ghcr.io/amirotin/telemt_panel:0.5.2` |
-| **Bot** (Telegram) | [sandvagg/telemt-bot](https://github.com/sandvagg/telemt-bot) | `ghcr.io/sandvagg/telemt-bot:1.0.3` |
+| **Telemt** (Proxy Core) | [telemt/telemt](https://github.com/telemt/telemt) | `ghcr.io/telemt/telemt:3.5.17` |
+| **Panel** (Web UI) | [amirotin/telemt_panel](https://github.com/amirotin/telemt_panel) | `ghcr.io/amirotin/telemt_panel:0.6.2` |
+| **Bot** (Telegram) | [sandvagg/telemt-bot](https://github.com/sandvagg/telemt-bot) | `ghcr.io/sandvagg/telemt-bot:1.0.4` |
 
 ## Project Structure
 

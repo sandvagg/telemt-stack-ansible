@@ -90,9 +90,9 @@ panel_config_dir: "{{ telemt_base_dir }}/panel-config"
 bot_base_dir: "{{ telemt_base_dir }}/bot"
 
 # Images
-telemt_image: "ghcr.io/telemt/telemt:3.5.7"
-panel_image: "ghcr.io/amirotin/telemt_panel:0.5.2"
-bot_image: "ghcr.io/sandvagg/telemt-bot:1.0.3"
+telemt_image: "ghcr.io/telemt/telemt:3.5.17"
+panel_image: "ghcr.io/amirotin/telemt_panel:0.6.2"
+bot_image: "ghcr.io/sandvagg/telemt-bot:1.0.4"
 
 # Resources
 telemt_cpu_limit: "0.50"

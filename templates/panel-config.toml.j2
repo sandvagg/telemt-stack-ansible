@@ -7,6 +7,7 @@ listen = "{{ panel_listen_address }}:{{ panel_listen_port }}"
 url = "http://telemt:9091"
 auth_header = "{{ telemt_api_auth_header }}"  # API auth: custom header for panel→telemt requests; treat as bearer token/secret
 container_name = "telemt"
+config_edit_mode = "api"  # Panel edits Telemt config via API; Ansible remains the source of truth
 
 [telemt.auto_update]
 enabled = {{ panel_auto_update | default(false) | bool | lower }}
